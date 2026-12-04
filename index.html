@@ -101,10 +101,34 @@
     .warn-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; font-size: 12px; color: #78350f; }
 
     /* 参加者リスト */
-    .player-list { max-height: 500px; overflow-y: auto; }
+    .player-list { max-height: 520px; overflow-y: auto; }
     .player-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
       padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; margin-bottom: 8px;
+      transition: background-color 0.15s, opacity 0.15s;
+    }
+    .player-row.is-away {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      opacity: 0.72;
+    }
+    .status-toggle {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid;
+      transition: all 0.15s;
+    }
+    .status-toggle.active-in {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .status-toggle.active-away {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
     }
     .assoc-chip { padding: 3px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; border: 1px solid #e2e8f0; background: #fff; color: #94a3b8; }
     .assoc-chip.active { color: #0f172a; border-color: #64748b; background: #e2e8f0; }
@@ -184,7 +208,7 @@
           </div>
           <h2 style="margin:0;font-size:26px;font-weight:900;">めれメレ で新しい大会を始める</h2>
           <p style="margin:0;font-size:14px;color:#ccfbf1;line-height:1.6;">
-            最初にページを開いたあとは、通信環境がないオフラインでも大会名入力・参加者登録・抽選・タイマー・得点入力・順位集計までそのまま使えます。
+            通信環境がないオフラインでも、大会作成・参加者登録（途中参加・途中抜け対応）・抽選・タイマー・得点入力・順位集計までそのまま使えます。
           </p>
           <div id="active-tournament-notice" class="hidden" style="padding-top:6px;">
             <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:8px 12px;font-size:12px;">
@@ -212,8 +236,8 @@
             <div style="font-size:13px;color:#475569;line-height:1.5;">会場へ行く前にページを開いておきます。一度開けば、会場で通信が切れても画面表示と保存が動きます。</div>
           </div>
           <div class="info-box">
-            <div style="font-weight:800;font-size:14px;margin-bottom:4px;">2. 大会名・開催日・参加者を登録</div>
-            <div style="font-size:13px;color:#475569;line-height:1.5;">大会名や開催日、順位方式（BHS／ポイント制）を設定し、選手を追加します。入力内容は端末内に自動保存されます。</div>
+            <div style="font-weight:800;font-size:14px;margin-bottom:4px;">2. 途中参加・途中抜けにも柔軟に対応</div>
+            <div style="font-size:13px;color:#475569;line-height:1.5;">大会の途中から新しい選手を追加したり、早退・休憩する人を「休憩・抜け」に切り替えて次の回戦から外すことができます。</div>
           </div>
           <div class="info-box">
             <div style="font-weight:800;font-size:14px;margin-bottom:4px;">3. 交流＆コート分散を考慮した抽選</div>
@@ -324,8 +348,10 @@
         <div class="card stack-md">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #f1f5f9;padding-bottom:10px;">
             <div>
-              <h2 style="margin:0;font-size:17px;font-weight:900;">👥 参加者リスト（現在 <span id="player-count" style="color:#0f766e;font-size:20px;">0</span> 名）</h2>
-              <div style="font-size:12px;color:#64748b;">協会チップをタップして所属を切り替えられます</div>
+              <h2 style="margin:0;font-size:17px;font-weight:900;">
+                👥 参加者リスト（出場中 <span id="active-player-count" style="color:#0f766e;font-size:20px;">0</span> 名 ／ 登録計 <span id="player-count">0</span> 名）
+              </h2>
+              <div style="font-size:12px;color:#64748b;">途中の追加や「出場中 ⇄ 休憩・抜け」の切り替えができます（次の回戦から反映）</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button onclick="loadSample33()" class="btn btn-light">📋 サンプル33名読込</button>
@@ -335,7 +361,7 @@
 
           <div class="info-box stack-sm">
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <input type="text" id="new-player-name" placeholder="選手名を入力（例：佐藤 健太）" onkeydown="if(event.key==='Enter') addSinglePlayer()" style="flex:1;min-width:160px;" />
+              <input type="text" id="new-player-name" placeholder="選手名を入力（途中参加もここから追加）" onkeydown="if(event.key==='Enter') addSinglePlayer()" style="flex:1;min-width:160px;" />
               <select id="new-player-assoc" style="width:auto;">
                 <option value="0">協会なし</option>
                 <option value="1">1. 札幌市</option>
@@ -416,12 +442,14 @@
           <div id="current-round-sub" style="font-size:12px;color:#64748b;margin-top:2px;">全試合 11点先取制</div>
         </div>
         <div id="admin-round-controls" class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button onclick="switchTab('setup')" class="btn btn-light" style="background:#f0fdfa;border-color:#99f6e4;color:#0f766e;">👥 途中参加・抜け設定</button>
           <button onclick="toggleSwapMode()" id="swap-mode-btn" class="btn btn-light">🔄 選手手動入替: OFF</button>
           <button onclick="rerollCurrentRound()" class="btn btn-light" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;">🎲 この回戦を再抽選</button>
         </div>
       </div>
 
       <div id="resting-players-box" class="hidden info-box" style="font-size:13px;"></div>
+      <div id="away-players-box" class="hidden warn-box" style="font-size:13px;"></div>
 
       <div id="courts-container" class="grid-2"></div>
     </section>
@@ -599,7 +627,7 @@
     let timerInterval = null;
     let warningPlayed = false;
 
-    const STORAGE_KEY = 'meremere_offline_state_v1';
+    const STORAGE_KEY = 'meremere_offline_state_v2';
 
     window.addEventListener('DOMContentLoaded', () => {
       buildCourtButtons();
@@ -615,6 +643,14 @@
       }
     });
 
+    function getActivePlayers() {
+      return state.players.filter(p => p.active !== false);
+    }
+
+    function getAwayPlayers() {
+      return state.players.filter(p => p.active === false);
+    }
+
     function saveLocalState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -624,9 +660,14 @@
 
     function loadLocalState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('meremere_admin_state_v7') || localStorage.getItem('meremere_admin_state_v6');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('meremere_offline_state_v1') || localStorage.getItem('meremere_admin_state_v7');
         if (raw) {
-          state = { ...createDefaultState(), ...JSON.parse(raw) };
+          const parsed = JSON.parse(raw);
+          state = { ...createDefaultState(), ...parsed };
+          state.players = (state.players || []).map(p => ({
+            ...p,
+            active: p.active !== false
+          }));
           timerSeconds = state.durationMin * 60;
         }
       } catch (e) {}
@@ -637,7 +678,8 @@
       if (!box) return;
       if (state.players.length > 0 || state.rounds.length > 0) {
         box.classList.remove('hidden');
-        document.getElementById('active-tournament-label').textContent = `${state.tournamentName}（${state.players.length}名）`;
+        const activeCnt = getActivePlayers().length;
+        document.getElementById('active-tournament-label').textContent = `${state.tournamentName}（出場中 ${activeCnt}名 / 登録 ${state.players.length}名）`;
       } else {
         box.classList.add('hidden');
       }
@@ -700,6 +742,7 @@
         const mnav = document.getElementById('mnav-' + t);
         if (mnav) mnav.classList.toggle('active', t === tabName);
       });
+      if (tabName === 'setup') { renderPlayers(); updateCourtPreview(); }
       if (tabName === 'matches') renderMatches();
       if (tabName === 'standings') renderStandings();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -725,7 +768,7 @@
     }
 
     function calculateCourtAllocation(playerCount, fixedCourts) {
-      if (playerCount < 4) return { valid: false, msg: '4名以上の参加者を登録してください。' };
+      if (playerCount < 4) return { valid: false, msg: '出場中の参加者を4名以上にしてください。' };
       let c33 = 0, c23 = 0, c22 = 0, rest = 0;
 
       if (fixedCourts === 0) {
@@ -758,11 +801,12 @@
       if (c23 > 0) parts.push(`変則(2×3)×${c23}面`);
       if (c22 > 0) parts.push(`ダブルス(2×2)×${c22}面`);
       const totalCourts = c33 + c23 + c22;
-      return { valid: true, c33, c23, c22, rest, totalCourts, msg: `計${totalCourts}面使用：${parts.join(' ＋ ')} ／ 待機 ${rest}名` };
+      return { valid: true, c33, c23, c22, rest, totalCourts, msg: `出場${playerCount}名 → 計${totalCourts}面使用：${parts.join(' ＋ ')} ／ 待機 ${rest}名` };
     }
 
     function updateCourtPreview() {
-      document.getElementById('court-preview-box').textContent = calculateCourtAllocation(state.players.length, state.courtCount).msg;
+      const activeCount = getActivePlayers().length;
+      document.getElementById('court-preview-box').textContent = calculateCourtAllocation(activeCount, state.courtCount).msg;
     }
 
     function updateConfig() {
@@ -800,7 +844,12 @@
       const assoc = parseInt(document.getElementById('new-player-assoc').value, 10);
       const name = input.value.trim();
       if (!name) return;
-      state.players.push({ id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name, assoc });
+      state.players.push({
+        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        assoc,
+        active: true
+      });
       input.value = '';
       renderPlayers();
       updateCourtPreview();
@@ -813,7 +862,12 @@
       const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (lines.length === 0) return;
       lines.forEach((name, idx) => {
-        state.players.push({ id: 'p_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5), name, assoc });
+        state.players.push({
+          id: 'p_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+          name,
+          assoc,
+          active: true
+        });
       });
       document.getElementById('bulk-names').value = '';
       renderPlayers();
@@ -822,7 +876,12 @@
     }
 
     function loadSample33() {
-      state.players = SAMPLE_33.map((p, i) => ({ id: 'sample_' + (i + 1), name: p.name, assoc: p.assoc }));
+      state.players = SAMPLE_33.map((p, i) => ({
+        id: 'sample_' + (i + 1),
+        name: p.name,
+        assoc: p.assoc,
+        active: true
+      }));
       renderPlayers();
       updateCourtPreview();
       saveLocalState();
@@ -842,12 +901,28 @@
       saveLocalState();
     }
 
+    function togglePlayerActive(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+      p.active = (p.active === false) ? true : false;
+      renderPlayers();
+      updateCourtPreview();
+      saveLocalState();
+    }
+
     function setPlayerAssoc(playerId, assocCode) {
       const p = state.players.find(x => x.id === playerId);
       if (p) { p.assoc = assocCode; renderPlayers(); saveLocalState(); }
     }
 
     function removePlayer(playerId) {
+      const hasMatches = state.rounds.some(r =>
+        r.courts.some(c => c.red.includes(playerId) || c.blue.includes(playerId))
+      );
+      if (hasMatches) {
+        alert('すでに対戦履歴がある選手は削除できません。途中抜けの場合は「出場中」ボタンを押して「休憩・抜け」に切り替えてください（これまでの成績は保持されます）。');
+        return;
+      }
       state.players = state.players.filter(x => x.id !== playerId);
       renderPlayers();
       updateCourtPreview();
@@ -855,6 +930,8 @@
     }
 
     function renderPlayers() {
+      const activeCount = getActivePlayers().length;
+      document.getElementById('active-player-count').textContent = activeCount;
       document.getElementById('player-count').textContent = state.players.length;
       const container = document.getElementById('player-list-container');
       if (state.players.length === 0) {
@@ -862,26 +939,31 @@
         return;
       }
       container.innerHTML = state.players.map((p, idx) => {
+        const isActive = p.active !== false;
         const chips = Object.values(ASSOCIATIONS).filter(a => a.code > 0).map(a => {
           const active = p.assoc === a.code;
           return `<button onclick="setPlayerAssoc('${p.id}', ${a.code})" class="assoc-chip ${active ? 'active' : ''}">${a.short}</button>`;
         }).join('');
         return `
-          <div class="player-row">
-            <div style="display:flex;align-items:center;gap:8px;">
+          <div class="player-row ${isActive ? '' : 'is-away'}">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span style="font-size:12px;font-weight:700;color:#94a3b8;width:24px;">${idx + 1}.</span>
-              <span style="font-weight:800;font-size:14px;">${escapeHtml(p.name)}</span>
+              <button onclick="togglePlayerActive('${p.id}')" class="status-toggle ${isActive ? 'active-in' : 'active-away'}" title="タップで出場中・休憩/抜けを切り替え">
+                ${isActive ? '● 出場中' : '⏸ 休憩・抜け'}
+              </button>
+              <span style="font-weight:800;font-size:14px;${isActive ? '' : 'text-decoration:line-through;color:#64748b;'}">${escapeHtml(p.name)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               ${chips}
-              <button onclick="removePlayer('${p.id}')" style="background:none;border:none;color:#94a3b8;font-size:18px;font-weight:700;padding:0 4px;">&times;</button>
+              <button onclick="removePlayer('${p.id}')" style="background:none;border:none;color:#94a3b8;font-size:18px;font-weight:700;padding:0 4px;" title="リストから削除">&times;</button>
             </div>
           </div>`;
       }).join('');
     }
 
     function startFirstRound() {
-      if (state.players.length < 4) { alert('4名以上の参加者を登録してください。'); return; }
+      const activePlayers = getActivePlayers();
+      if (activePlayers.length < 4) { alert('出場中の参加者を4名以上にしてください。'); return; }
       if (state.rounds.length > 0 && !confirm('作成済みの対戦表をリセットして第1回戦から作り直しますか？')) {
         switchTab('matches'); return;
       }
@@ -891,7 +973,9 @@
     }
 
     function generateNextRound() {
-      const alloc = calculateCourtAllocation(state.players.length, state.courtCount);
+      const activePool = getActivePlayers();
+      const awayIds = getAwayPlayers().map(p => p.id);
+      const alloc = calculateCourtAllocation(activePool.length, state.courtCount);
       if (!alloc.valid) { alert(alloc.msg); return; }
 
       const restCount = {}, partnerCount = {}, oppCount = {}, courtHistory = {};
@@ -921,14 +1005,14 @@
       let bestConfig = null, bestPenalty = Infinity;
 
       for (let attempt = 0; attempt < 2500; attempt++) {
-        const sorted = [...state.players].sort((a, b) => {
+        const sorted = [...activePool].sort((a, b) => {
           const ra = restCount[a.id] + (lastResting.has(a.id) ? 0.5 : 0);
           const rb = restCount[b.id] + (lastResting.has(b.id) ? 0.5 : 0);
           if (ra !== rb) return rb - ra;
           return Math.random() - 0.5;
         });
 
-        const activeCount = state.players.length - alloc.rest;
+        const activeCount = activePool.length - alloc.rest;
         const active = sorted.slice(0, activeCount);
         const resting = sorted.slice(activeCount).map(p => p.id);
 
@@ -966,12 +1050,17 @@
 
         if (penalty < bestPenalty) {
           bestPenalty = penalty;
-          bestConfig = { courts, resting };
+          bestConfig = { courts, resting, away: awayIds };
           if (penalty === 0) break;
         }
       }
 
-      state.rounds.push({ roundNum: state.rounds.length + 1, courts: bestConfig.courts, resting: bestConfig.resting });
+      state.rounds.push({
+        roundNum: state.rounds.length + 1,
+        courts: bestConfig.courts,
+        resting: bestConfig.resting,
+        away: bestConfig.away
+      });
       state.currentRoundIndex = state.rounds.length - 1;
       resetTimer();
       renderMatches();
@@ -982,7 +1071,7 @@
     function rerollCurrentRound() {
       if (state.rounds.length === 0) return;
       const r = state.rounds[state.currentRoundIndex];
-      if (r.courts.some(c => c.scoreRed !== null || c.scoreBlue !== null) && !confirm('入力済みのこの回戦のスコアが消えます。再抽選しますか？')) return;
+      if (r.courts.some(c => c.scoreRed !== null || c.scoreBlue !== null) && !confirm('入力済みのこの回戦のスコアが消えます。現在の出場中メンバーで再抽選しますか？')) return;
       if (state.currentRoundIndex !== state.rounds.length - 1) { alert('再抽選できるのは最新の回戦のみです。'); return; }
       state.rounds.pop();
       generateNextRound();
@@ -1028,11 +1117,20 @@
       }
 
       const restBox = document.getElementById('resting-players-box');
-      if (round.resting.length > 0) {
+      if (round.resting && round.resting.length > 0) {
         restBox.classList.remove('hidden');
-        restBox.innerHTML = `<strong>☕ 第${round.roundNum}回戦 待機：</strong>` + round.resting.map(id => getPlayerBadgeHtml(id)).join(' / ');
+        restBox.innerHTML = `<strong>☕ 第${round.roundNum}回戦 待機（人数調整）：</strong>` + round.resting.map(id => getPlayerBadgeHtml(id)).join(' / ');
       } else {
         restBox.classList.add('hidden');
+      }
+
+      const awayBox = document.getElementById('away-players-box');
+      const roundAway = round.away || [];
+      if (roundAway.length > 0) {
+        awayBox.classList.remove('hidden');
+        awayBox.innerHTML = `<strong>⏸ 第${round.roundNum}回戦 休憩・途中抜け中：</strong>` + roundAway.map(id => getPlayerBadgeHtml(id)).join(' / ');
+      } else {
+        awayBox.classList.add('hidden');
       }
 
       document.getElementById('courts-container').innerHTML = round.courts.map((c, cIdx) => {
@@ -1171,7 +1269,7 @@
       const filter = document.getElementById('assoc-filter').value;
       const filtered = filter === 'all' ? list : list.filter(s => String(s.player.assoc) === filter);
       const dateStr = state.tournamentDate || getTodayStr();
-      const metaText = `開催日: ${dateStr} ／ 出場: ${state.players.length}名 ／ 全${state.plannedRounds}回戦`;
+      const metaText = `開催日: ${dateStr} ／ 登録: ${state.players.length}名 ／ 全${state.plannedRounds}回戦`;
 
       document.getElementById('standings-meta-badge').textContent = metaText;
       document.getElementById('standings-title').textContent = `${state.tournamentName} - 個人順位表`;
@@ -1196,9 +1294,10 @@
       document.getElementById('standings-tbody').innerHTML = filtered.map(s => {
         const rank = list.indexOf(s) + 1;
         const diffStr = `${s.diff >= 0 ? '+' : ''}${s.diff}`;
+        const awayTag = s.player.active === false ? `<span style="font-size:10px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;margin-left:4px;">抜け</span>` : '';
         return state.rankingMode === 'bhs'
-          ? `<tr style="cursor:pointer;" onclick="openPlayerDetail('${s.player.id}')"><td><strong>${rank}位</strong></td><td><strong>${escapeHtml(s.player.name)}</strong></td><td class="text-center">${s.played}</td><td class="text-center"><strong>${s.wins}</strong></td><td class="text-center">${s.losses}</td><td class="text-center"><strong>${s.bhs}</strong></td><td class="text-center">${diffStr}</td><td class="text-center">${s.pf}</td></tr>`
-          : `<tr style="cursor:pointer;" onclick="openPlayerDetail('${s.player.id}')"><td><strong>${rank}位</strong></td><td><strong>${escapeHtml(s.player.name)}</strong></td><td class="text-center"><strong>${s.points}</strong></td><td class="text-center">${s.wins}</td><td class="text-center">${s.draws}</td><td class="text-center">${s.losses}</td><td class="text-center">${diffStr}</td><td class="text-center">${s.pf}</td></tr>`;
+          ? `<tr style="cursor:pointer;" onclick="openPlayerDetail('${s.player.id}')"><td><strong>${rank}位</strong></td><td><strong>${escapeHtml(s.player.name)}</strong>${awayTag}</td><td class="text-center">${s.played}</td><td class="text-center"><strong>${s.wins}</strong></td><td class="text-center">${s.losses}</td><td class="text-center"><strong>${s.bhs}</strong></td><td class="text-center">${diffStr}</td><td class="text-center">${s.pf}</td></tr>`
+          : `<tr style="cursor:pointer;" onclick="openPlayerDetail('${s.player.id}')"><td><strong>${rank}位</strong></td><td><strong>${escapeHtml(s.player.name)}</strong>${awayTag}</td><td class="text-center"><strong>${s.points}</strong></td><td class="text-center">${s.wins}</td><td class="text-center">${s.draws}</td><td class="text-center">${s.losses}</td><td class="text-center">${diffStr}</td><td class="text-center">${s.pf}</td></tr>`;
       }).join('');
     }
 
